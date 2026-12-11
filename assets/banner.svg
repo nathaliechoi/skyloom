@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320">
+  <defs>
+    <linearGradient id="canvas" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F3F9FF"/>
+      <stop offset="60%" stop-color="#E6F4FE"/>
+      <stop offset="100%" stop-color="#D8EEFD"/>
+    </linearGradient>
+    <linearGradient id="logoGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0284C7"/>
+      <stop offset="100%" stop-color="#0EA5E9"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="320" rx="24" fill="url(#canvas)" stroke="#CFE7FB" stroke-width="2"/>
+
+  <!-- Subtle woven background grid -->
+  <g stroke="#CFE7FB" stroke-width="1" opacity="0.55">
+    <line x1="780" y1="0" x2="780" y2="320"/>
+    <line x1="860" y1="0" x2="860" y2="320"/>
+    <line x1="940" y1="0" x2="940" y2="320"/>
+    <line x1="1020" y1="0" x2="1020" y2="320"/>
+    <line x1="1100" y1="0" x2="1100" y2="320"/>
+    <line x1="740" y1="64" x2="1200" y2="64"/>
+    <line x1="740" y1="128" x2="1200" y2="128"/>
+    <line x1="740" y1="192" x2="1200" y2="192"/>
+    <line x1="740" y1="256" x2="1200" y2="256"/>
+  </g>
+
+  <!-- Logo icon -->
+  <rect x="64" y="64" width="84" height="84" rx="20" fill="url(#logoGrad)"/>
+  <g fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round">
+    <path d="M84 94h44"/>
+    <path d="M84 106h44"/>
+    <path d="M84 118h44"/>
+    <path d="M96 84v44"/>
+    <path d="M116 84v44"/>
+  </g>
+  <circle cx="96" cy="94" r="3.5" fill="#BAE6FD"/>
+  <circle cx="116" cy="106" r="3.5" fill="#FEF3C7"/>
+  <circle cx="96" cy="118" r="3.5" fill="#A7F3D0"/>
+
+  <!-- Brand title -->
+  <text x="168" y="106" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, sans-serif" font-size="44" font-weight="800" fill="#0F172A">Sky<tspan fill="#0284C7">Loom</tspan></text>
+  <text x="168" y="140" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, sans-serif" font-size="18" font-weight="600" fill="#475569">30天全品类服装外贸英文实战学习软件 · Open-Source BYOK PWA</text>
+
+  <!-- Feature pills -->
+  <g font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, sans-serif" font-size="13" font-weight="600">
+    <rect x="64" y="176" width="128" height="34" rx="17" fill="#FFFFFF" stroke="#CFE7FB"/>
+    <text x="128" y="198" text-anchor="middle" fill="#0284C7">30天冲刺路线图</text>
+
+    <rect x="204" y="176" width="132" height="34" rx="17" fill="#FFFFFF" stroke="#CFE7FB"/>
+    <text x="270" y="198" text-anchor="middle" fill="#0284C7">95+ 术语面料库</text>
+
+    <rect x="348" y="176" width="138" height="34" rx="17" fill="#FFFFFF" stroke="#CFE7FB"/>
+    <text x="417" y="198" text-anchor="middle" fill="#0284C7">AI 买家多轮对练</text>
+
+    <rect x="498" y="176" width="120" height="34" rx="17" fill="#FFFFFF" stroke="#CFE7FB"/>
+    <text x="558" y="198" text-anchor="middle" fill="#0284C7">询盘深度解码</text>
+
+    <rect x="630" y="176" width="126" height="34" rx="17" fill="#ECFDF5" stroke="#6EE7B7"/>
+    <text x="693" y="198" text-anchor="middle" fill="#065F46">零后端 · BYOK</text>
+  </g>
+
+  <!-- Right decorative cards -->
+  <g transform="translate(810, 56)">
+    <rect width="326" height="92" rx="16" fill="#FFFFFF" stroke="#CFE7FB" stroke-width="1.5"/>
+    <rect x="16" y="16" width="84" height="22" rx="11" fill="#ECFDF5" stroke="#6EE7B7"/>
+    <text x="58" y="31" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="11" font-weight="700" fill="#065F46">地道改写句</text>
+    <text x="16" y="58" font-family="-apple-system, sans-serif" font-size="12" font-weight="600" fill="#0F172A">We will hold bulk cutting until the PP</text>
+    <text x="16" y="76" font-family="-apple-system, sans-serif" font-size="12" font-weight="600" fill="#0F172A">sample and lab dip are approved.</text>
+  </g>
+
+  <g transform="translate(810, 168)">
+    <rect width="326" height="92" rx="16" fill="#FFFBEB" stroke="#FCD34D" stroke-width="1.5"/>
+    <text x="16" y="34" font-family="-apple-system, PingFang SC, sans-serif" font-size="12" font-weight="700" fill="#92400E">⚠ 大货避坑提示</text>
+    <text x="16" y="58" font-family="-apple-system, PingFang SC, sans-serif" font-size="12" fill="#92400E">C0 无氟防泼水 5 洗后通常为 80 分，</text>
+    <text x="16" y="76" font-family="-apple-system, PingFang SC, sans-serif" font-size="12" fill="#92400E">切勿按旧 C6 标准承诺 90 分。</text>
+  </g>
+
+  <!-- Footer tag -->
+  <text x="64" y="256" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13" fill="#64748B">MIT License · 100% Client-Side · Desktop &amp; Mobile PWA · https://nathaliechoi.github.io/skyloom/</text>
+</svg>
