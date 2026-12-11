@@ -1,0 +1,19 @@
+{
+  "name": "SkyLoom — 30天全品类服装外贸英文实战",
+  "short_name": "SkyLoom",
+  "description": "30天全品类服装外贸英文实战学习软件：路线图、术语面料库、AI买家多轮对练、询盘解码台、快查词典与复习备份。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F3F9FF",
+  "theme_color": "#0284C7",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

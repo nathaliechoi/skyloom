@@ -1,0 +1,87 @@
+@import "tailwindcss";
+
+:root {
+  --sky-canvas: #F3F9FF;
+  --sky-card: #FFFFFF;
+  --sky-border: #CFE7FB;
+  --sky-primary: #0284C7;
+  --sky-primary-dark: #0369A1;
+  --sky-tint: #E0F2FE;
+  --amber-bg: #FFFBEB;
+  --amber-border: #FCD34D;
+  --amber-text: #92400E;
+  --emerald-bg: #ECFDF5;
+  --emerald-border: #6EE7B7;
+  --emerald-text: #065F46;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  background-color: var(--sky-canvas);
+  color: #0F172A;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Inter, sans-serif;
+  overscroll-behavior-y: none;
+}
+
+.sky-card {
+  background-color: var(--sky-card);
+  border: 1px solid var(--sky-border);
+  border-radius: 1rem;
+  box-shadow: 0 2px 10px -4px rgba(2, 132, 199, 0.08);
+}
+
+.pitfall-box {
+  background-color: var(--amber-bg);
+  border: 1px solid var(--amber-border);
+  color: var(--amber-text);
+  border-radius: 0.75rem;
+}
+
+.rewrite-box {
+  background-color: var(--emerald-bg);
+  border: 1px solid var(--emerald-border);
+  color: var(--emerald-text);
+  border-radius: 0.75rem;
+}
+
+/* Safe area padding for iOS notch & home indicator */
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Flashcard 3D flip */
+.perspective-1000 {
+  perspective: 1000px;
+}
+.transform-style-3d {
+  transform-style: preserve-3d;
+}
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+/* Subtle custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #BAE6FD;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #7DD3FC;
+}
