@@ -15,33 +15,268 @@ interface OpenAIMessage {
   content: string;
 }
 
-function normalizeBaseUrl(url: string): string {
-  return url.trim().replace(/\/+$/, '');
+export interface ResolvedOpenAIEndpoints {
+  normalizedBaseUrl: string;
+  chatUrl: string;
+  modelsUrl: string;
+  audioUrl: string;
 }
 
-function extractJsonBlock(raw: string): string {
-  const trimmed = raw.trim();
-  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+/**
+ * Normalize an OpenAI-compatible Base URL and derive standard endpoint URLs.
+ * - Appends `#` at the end to opt out of auto `/v1` completion.
+ * - Strips accidental `/chat/completions` suffix if user pasted the full endpoint.
+ * - Auto-appends `/v1` when only the root domain is provided.
+ */
+export function resolveOpenAIEndpoints(rawBaseUrl: string): ResolvedOpenAIEndpoints {
+  const trimmed = (rawBaseUrl || '').trim();
+  if (!trimmed) {
+    return {
+      normalizedBaseUrl: '',
+      chatUrl: '',
+      modelsUrl: '',
+      audioUrl: '',
+    };
+  }
+
+  let normalizedBaseUrl: string;
+  if (trimmed.endsWith('#')) {
+    normalizedBaseUrl = trimmed.slice(0, -1).trim().replace(/\/+$/, '');
+  } else {
+    let base = trimmed.replace(/\/+$/, '');
+    if (/\/chat\/completions$/i.test(base)) {
+      base = base.replace(/\/chat\/completions$/i, '');
+    }
+    try {
+      const parsed = new URL(base);
+      if (parsed.pathname === '' || parsed.pathname === '/') {
+        base = `${base}/v1`;
+      }
+    } catch {
+      // Keep raw string when URL is partial while user is typing
+    }
+    normalizedBaseUrl = base;
+  }
+
+  return {
+    normalizedBaseUrl,
+    chatUrl: normalizedBaseUrl ? `${normalizedBaseUrl}/chat/completions` : '',
+    modelsUrl: normalizedBaseUrl ? `${normalizedBaseUrl}/models` : '',
+    audioUrl: normalizedBaseUrl ? `${normalizedBaseUrl}/audio/transcriptions` : '',
+  };
+}
+
+export function buildAuthHeaders(config: ApiConfig, includeJsonContentType = true): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (includeJsonContentType) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  const key = config.apiKey.trim();
+  if (key) {
+    if (config.authHeaderType === 'x-api-key') {
+      headers['x-api-key'] = key;
+    } else {
+      headers['Authorization'] = `Bearer ${key}`;
+    }
+  }
+
+  if (config.provider === 'openrouter') {
+    headers['HTTP-Referer'] = typeof window !== 'undefined' ? window.location.origin : 'https://skyloom.local';
+    headers['X-Title'] = 'SkyLoom Apparel Trade English';
+  }
+
+  if (config.customHeadersJson && config.customHeadersJson.trim()) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(config.customHeadersJson.trim());
+    } catch {
+      throw new Error('高级选项中的「自定义请求头 JSON」格式无效，请检查是否为合法 JSON 对象（如 {"X-Group":"vip"}）。');
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('「自定义请求头 JSON」必须为键值对象，例如 {"X-Custom-Header": "value"}。');
+    }
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+      if (k.trim() && v !== undefined && v !== null) {
+        headers[k.trim()] = String(v);
+      }
+    }
+  }
+
+  return headers;
+}
+
+export function extractJsonBlock(raw: string): string {
+  const withoutThink = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  const fenced = withoutThink.match(/```(?:json)?\s*([\s\S]*?)```/i);
   if (fenced && fenced[1]) {
     return fenced[1].trim();
   }
-  const firstBrace = trimmed.indexOf('{');
-  const lastBrace = trimmed.lastIndexOf('}');
+  const firstBrace = withoutThink.indexOf('{');
+  const lastBrace = withoutThink.lastIndexOf('}');
   if (firstBrace !== -1 && lastBrace > firstBrace) {
-    return trimmed.slice(firstBrace, lastBrace + 1);
+    return withoutThink.slice(firstBrace, lastBrace + 1);
   }
-  const firstBracket = trimmed.indexOf('[');
-  const lastBracket = trimmed.lastIndexOf(']');
+  const firstBracket = withoutThink.indexOf('[');
+  const lastBracket = withoutThink.lastIndexOf(']');
   if (firstBracket !== -1 && lastBracket > firstBracket) {
-    return trimmed.slice(firstBracket, lastBracket + 1);
+    return withoutThink.slice(firstBracket, lastBracket + 1);
   }
-  return trimmed;
+  return withoutThink;
+}
+
+function mergeSystemRoleIntoUser(messages: OpenAIMessage[]): OpenAIMessage[] {
+  const systemParts: string[] = [];
+  const rest: OpenAIMessage[] = [];
+  for (const m of messages) {
+    if (m.role === 'system') {
+      if (m.content.trim()) systemParts.push(m.content.trim());
+    } else {
+      rest.push({ ...m });
+    }
+  }
+  if (systemParts.length === 0) return rest;
+
+  const prefix = `[System Instruction]\n${systemParts.join('\n\n')}`;
+  const firstUserIdx = rest.findIndex((m) => m.role === 'user');
+  if (firstUserIdx !== -1) {
+    rest[firstUserIdx] = {
+      ...rest[firstUserIdx],
+      content: `${prefix}\n\n${rest[firstUserIdx].content}`,
+    };
+    return rest;
+  }
+  return [{ role: 'user', content: prefix }, ...rest];
+}
+
+function extractMessageText(choice: {
+  message?: {
+    content?: string | Array<{ type?: string; text?: string }>;
+    reasoning_content?: string;
+  };
+}): string {
+  const msg = choice?.message;
+  if (!msg) return '';
+  if (typeof msg.content === 'string' && msg.content.trim()) {
+    return msg.content;
+  }
+  if (Array.isArray(msg.content)) {
+    const joined = msg.content
+      .map((part) => (typeof part?.text === 'string' ? part.text : ''))
+      .filter(Boolean)
+      .join('\n');
+    if (joined.trim()) return joined;
+  }
+  if (typeof msg.reasoning_content === 'string' && msg.reasoning_content.trim()) {
+    return msg.reasoning_content;
+  }
+  return '';
+}
+
+function formatApiHttpError(status: number, detail: string, statusText: string, model: string): string {
+  const cleanDetail = detail || statusText;
+  if (status === 401) {
+    return `鉴权失败 (401)：API Key 无效、已过期或前后有多余空格。详情：${cleanDetail}`;
+  }
+  if (status === 403) {
+    return `权限不足 (403)：当前 Key 无权访问该接口或分组。详情：${cleanDetail}`;
+  }
+  if (status === 404 || /model|不支持模型|not found/i.test(cleanDetail)) {
+    return `API 请求失败 (${status}): ${cleanDetail}。提示：请确认填写的是精确模型 ID（如 agnes-2.5-pro 而非显示名），或点击上方「拉取模型」直接选择当前 Key 可用模型。`;
+  }
+  if (status === 429) {
+    return `请求超限或余额不足 (429)：请稍后再试或检查中转站额度。详情：${cleanDetail}`;
+  }
+  return `API 请求失败 (${status}): ${cleanDetail || `模型 ${model} 调用失败`}`;
+}
+
+export async function fetchAvailableModels(config: ApiConfig): Promise<string[]> {
+  if (!config.baseUrl.trim()) {
+    throw new Error('请先填写 API Base URL，再拉取模型列表。');
+  }
+  if (!config.apiKey.trim()) {
+    throw new Error('请先填写 API Key，再拉取当前分组可用模型。');
+  }
+
+  const { modelsUrl } = resolveOpenAIEndpoints(config.baseUrl);
+  const headers = buildAuthHeaders(config, false);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+
+  let response: Response;
+  try {
+    response = await fetch(modelsUrl, {
+      method: 'GET',
+      headers,
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new Error('拉取模型超时（15秒），请检查网络或代理状态。');
+    }
+    throw new Error('网络请求被拦截或连接失败（可能是 CORS 跨域限制或 Base URL 不可达）。若浏览器无法拉取，可手动输入精确模型 ID 后点「测试连接」。');
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => '');
+    let detail = errText.slice(0, 200);
+    try {
+      const parsed = JSON.parse(errText) as { error?: { message?: string }; message?: string };
+      detail = parsed.error?.message || parsed.message || detail;
+    } catch {
+      // keep raw
+    }
+    if (response.status === 401 || response.status === 403) {
+      throw new Error(`拉取模型失败 (${response.status})：API Key 无效或无权限。${detail}`);
+    }
+    if (response.status === 404) {
+      throw new Error(`该中转站未开放 /models 查询接口 (404)，请参考服务商文档手动填写模型 ID 后点「测试连接」。`);
+    }
+    throw new Error(`拉取模型失败 (${response.status})：${detail || response.statusText}`);
+  }
+
+  const json = (await response.json()) as {
+    data?: Array<{ id?: string; name?: string } | string>;
+    models?: Array<{ id?: string; name?: string } | string>;
+  } | string[];
+
+  const rawList = Array.isArray(json)
+    ? json
+    : Array.isArray(json.data)
+      ? json.data
+      : Array.isArray(json.models)
+        ? json.models
+        : [];
+
+  const ids = new Set<string>();
+  for (const item of rawList) {
+    if (typeof item === 'string' && item.trim()) {
+      ids.add(item.trim());
+    } else if (item && typeof item === 'object') {
+      const id = (item.id || item.name || '').trim();
+      if (id) ids.add(id);
+    }
+  }
+
+  if (ids.size === 0) {
+    throw new Error('接口返回成功但模型列表为空，请检查 Key 所属分组权限或手动输入模型 ID。');
+  }
+
+  const nonChatPattern = /(embedding|embed|tts|whisper|dall-e|rerank|moderation|speech|audio|video)/i;
+  return Array.from(ids).sort((a, b) => {
+    const aNon = nonChatPattern.test(a) ? 1 : 0;
+    const bNon = nonChatPattern.test(b) ? 1 : 0;
+    if (aNon !== bNon) return aNon - bNon;
+    return a.localeCompare(b);
+  });
 }
 
 export async function callChatCompletion(
   config: ApiConfig,
   messages: OpenAIMessage[],
-  options?: { temperature?: number; maxTokens?: number }
+  options?: { temperature?: number; maxTokens?: number; timeoutMs?: number }
 ): Promise<string> {
   if (!config.apiKey.trim()) {
     throw new Error('请先点击右上角「配置 API」填写你的 API Key（仅保存在本地浏览器）。');
@@ -50,26 +285,56 @@ export async function callChatCompletion(
     throw new Error('API Base URL 或模型名称不能为空，请在「配置 API」中补全。');
   }
 
-  const endpoint = `${normalizeBaseUrl(config.baseUrl)}/chat/completions`;
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    Authorization: `Bearer ${config.apiKey.trim()}`,
-  };
-  if (config.provider === 'openrouter') {
-    headers['HTTP-Referer'] = window.location.origin;
-    headers['X-Title'] = 'SkyLoom Apparel Trade English';
-  }
+  const { chatUrl } = resolveOpenAIEndpoints(config.baseUrl);
+  const headers = buildAuthHeaders(config, true);
+  const effectiveMessages = config.disableSystemRole ? mergeSystemRoleIntoUser(messages) : messages;
+  const timeoutMs = options?.timeoutMs ?? 45000;
 
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
+  const executeRequest = async (includeTemperature: boolean): Promise<Response> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const body: Record<string, unknown> = {
       model: config.model.trim(),
-      messages,
-      temperature: options?.temperature ?? 0.5,
+      messages: effectiveMessages,
       max_tokens: options?.maxTokens ?? 1800,
-    }),
-  });
+    };
+    if (includeTemperature) {
+      body.temperature = options?.temperature ?? 0.5;
+    }
+
+    try {
+      return await fetch(chatUrl, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw new Error(`API 请求超时（${Math.round(timeoutMs / 1000)}秒），请检查网络或尝试切换更快的模型。`);
+      }
+      throw new Error('网络请求失败或被浏览器 CORS 跨域策略拦截，请检查 Base URL 地址、网络代理，或确认中转站是否允许网页端跨域直连。');
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  let response = await executeRequest(true);
+  if (!response.ok && response.status === 400) {
+    const errTextFirst = await response.text().catch(() => '');
+    if (/temperature/i.test(errTextFirst)) {
+      response = await executeRequest(false);
+    } else {
+      let detail = errTextFirst.slice(0, 240);
+      try {
+        const parsed = JSON.parse(errTextFirst) as { error?: { message?: string }; message?: string };
+        detail = parsed.error?.message || parsed.message || detail;
+      } catch {
+        // keep raw
+      }
+      throw new Error(formatApiHttpError(response.status, detail, response.statusText, config.model.trim()));
+    }
+  }
 
   if (!response.ok) {
     const errText = await response.text().catch(() => '');
@@ -80,15 +345,20 @@ export async function callChatCompletion(
     } catch {
       // keep raw
     }
-    throw new Error(`API 请求失败 (${response.status}): ${detail || response.statusText}`);
+    throw new Error(formatApiHttpError(response.status, detail, response.statusText, config.model.trim()));
   }
 
   const data = (await response.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
+    choices?: Array<{
+      message?: {
+        content?: string | Array<{ type?: string; text?: string }>;
+        reasoning_content?: string;
+      };
+    }>;
   };
-  const content = data.choices?.[0]?.message?.content;
-  if (!content) {
-    throw new Error('模型未返回有效文本内容，请检查所选模型名称。');
+  const content = data.choices?.[0] ? extractMessageText(data.choices[0]) : '';
+  if (!content.trim()) {
+    throw new Error('模型未返回有效文本内容，请检查所选模型名称（若为推理模型可切换标准对话模型重试）。');
   }
   return content;
 }
@@ -115,7 +385,7 @@ export async function testApiConnection(config: ApiConfig): Promise<{ ok: boolea
       { role: 'system', content: 'You are a connectivity test assistant. Reply with "OK" only.' },
       { role: 'user', content: 'Ping' },
     ],
-    { temperature: 0, maxTokens: 16 }
+    { temperature: 0, maxTokens: 32, timeoutMs: 15000 }
   );
   return {
     ok: true,
@@ -173,7 +443,7 @@ export async function transcribeWavAudio(
   }
 
   // OpenAI / SiliconFlow / compatible /audio/transcriptions
-  const base = normalizeBaseUrl(config.baseUrl);
+  const { audioUrl } = resolveOpenAIEndpoints(config.baseUrl);
   const whisperModel =
     config.whisperModel ||
     (config.provider === 'siliconflow' ? 'FunAudioLLM/SenseVoiceSmall' : 'whisper-1');
@@ -183,11 +453,10 @@ export async function transcribeWavAudio(
   form.append('model', whisperModel);
   form.append('language', 'en');
 
-  const res = await fetch(`${base}/audio/transcriptions`, {
+  const headers = buildAuthHeaders(config, false);
+  const res = await fetch(audioUrl, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${config.apiKey.trim()}`,
-    },
+    headers,
     body: form,
   });
 

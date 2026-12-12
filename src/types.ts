@@ -4,10 +4,13 @@ export type ProviderId =
   | 'openai'
   | 'deepseek'
   | 'gemini'
+  | 'agnes'
   | 'openrouter'
   | 'siliconflow'
   | 'qwen'
   | 'custom';
+
+export type AuthHeaderType = 'bearer' | 'x-api-key';
 
 export interface ApiConfig {
   provider: ProviderId;
@@ -15,6 +18,9 @@ export interface ApiConfig {
   apiKey: string;
   model: string;
   whisperModel?: string;
+  authHeaderType?: AuthHeaderType;
+  customHeadersJson?: string;
+  disableSystemRole?: boolean;
 }
 
 export type GlossaryCategoryId =

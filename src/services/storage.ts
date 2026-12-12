@@ -42,6 +42,15 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     docHint: '通过 Google OpenAI 兼容端点直连，支持原生音频解析',
   },
   {
+    id: 'agnes',
+    name: 'Agnes AI (APIHub)',
+    baseUrl: 'https://apihub.agnes-ai.com/v1',
+    defaultModel: 'agnes-2.5-flash',
+    models: ['agnes-2.5-pro', 'agnes-2.5-flash', 'agnes-3.0-pro', 'agnes-3.0-flash', 'agnes-2.0-flash'],
+    keyPlaceholder: 'sk-...',
+    docHint: 'Agnes AI APIHub 兼容 OpenAI 协议；不同 Key 分组可用模型不同，填好 Key 后点击「拉取模型」获取精确模型 ID',
+  },
+  {
     id: 'openrouter',
     name: 'OpenRouter',
     baseUrl: 'https://openrouter.ai/api/v1',
@@ -130,6 +139,9 @@ export function loadApiConfig(): ApiConfig {
       apiKey: parsed.apiKey ?? '',
       model: parsed.model ?? DEFAULT_API_CONFIG.model,
       whisperModel: parsed.whisperModel,
+      authHeaderType: parsed.authHeaderType === 'x-api-key' ? 'x-api-key' : 'bearer',
+      customHeadersJson: typeof parsed.customHeadersJson === 'string' ? parsed.customHeadersJson : '',
+      disableSystemRole: Boolean(parsed.disableSystemRole),
     };
   } catch {
     return { ...DEFAULT_API_CONFIG };
